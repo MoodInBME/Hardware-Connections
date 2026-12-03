@@ -19,6 +19,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Ditambahkan
 
+- `docs/runbook-jetson.md`: keadaan Jetson dari log 3 Desember 2026 (tiga kamera, layar potret, kode lama), pengambilan kode ke `~/MoodIn` tanpa menyentuh folder lama, venv `--system-site-packages` tanpa `opencv-python` dan torch, berkas model, pratinjau kamera, layanan mode simulasi dan nyata, Flutter, benchmark, `trtexec`, dan tabel penanganan masalah. `docs/panduan-ukur-komponen.md`: tabel ukur kosong untuk Jetson, adaptor, C920, IMX219, dan kabel. **[lintas repo]** Software-Architecture `scripts/bench_jetson.py`, `scripts/cek_jetson.sh`, `scripts/pratinjau_kamera.sh`, `requirements/jetson-layanan.txt`.
 - `camera-module/kamera-uvc-c920.md` (usulan): setelan kamera UVC Logitech C920, cara mengunci kontrol kamera, dan uji banding CSI dan UVC yang hanya menyimpan angka. **[lintas repo]** Skrip dan pilihan `camera_backend` ada di Software-Architecture; ADR-15 di MoodIn-master.
 - `CHANGELOG.md` dan `.gitignore`.
 - `.github/readme/`: gambar README (banner, ikon) beserta `KREDIT.md`. **[lintas repo]** Bagian dari Fase B2 di semua repo.
