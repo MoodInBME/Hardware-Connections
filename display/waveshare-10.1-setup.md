@@ -1,5 +1,7 @@
 # Setup Panel Waveshare 10.1" (MoodIn)
 
+> **ARSIP (7 Des 2026).** Layar MoodIn kini ViewSonic 31,5 inci potret 1080 x 1920 lewat DisplayPort. Rotasi dan pengaturan layar ada di `docs/runbook-jetson.md` bagian 5. Isi di bawah tidak diperbarui.
+
 > Panel kiosk di balik two-way mirror. UI dibangun dengan PySide6 + QML (repo `Interface-Display`). Dokumen ini fokus ke koneksi fisik, resolusi/EDID, touch, dan rotasi.
 
 ## 1. Spesifikasi & Varian

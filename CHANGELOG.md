@@ -8,6 +8,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Diubah
 
+- `docs/runbook-jetson.md`: keadaan Jetson dari `cek_jetson` 3 Desember (L4T R39.2.2, CUDA 13.3, TensorRT 11.4, layar DP-1 potret), mediapipe tanpa dependensi, TensorRT 11 tanpa `--fp16` (engine FP16 dari ONNX FP16), enam baris penanganan masalah baru, bagian 14 langkah perbaikan dan uji (venv, `Killed`, benchmark, FP16, gestur, sesi nyata). `README.md` status 7 Desember, kamera dan layar terbaru; `display/waveshare-10.1-setup.md` ditandai arsip; `troubleshooting.md` merujuk runbook. `assembly-guide.md`, `power/power-budget-calc.md`, `schematics/power-distribution.md` diberi catatan era GEMASTIK; `docs/panduan-ukur-komponen.md` memakai IMX219-77; status kontrak di README 2.1.0. **[lintas repo]** Software-Architecture perkakas Jetson dan perbaikan layanan.
 - Catatan arsip `network/mqtt-topic-schema.md` dan tabel dokumen di `README.md` merujuk kontrak 2.0.0. **[lintas repo]** Kontrak 2.0.0 ada di MoodIn-master.
 - `README.md` ditulis ulang: peran repo pada fase TA (termasuk integrasi dan _deployment_ di Jetson), status tiap komponen, dan status tiap dokumen. Rujukan ke `schematics/wiring-diagram.svg` yang tidak pernah ada dihapus.
 - `network/mqtt-tls-config.md` dan `network/mqtt-topic-schema.md` ditandai arsip.

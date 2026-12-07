@@ -1,5 +1,7 @@
 # Panduan Perakitan — MoodIn Smart Mirror
 
+> **Era GEMASTIK, belum diperbarui (7 Des 2026).** Isi di bawah masih menyebut Raspberry Pi 5 dan panel Waveshare 10,1 inci. Perangkat tahap Pra-TA adalah Jetson Orin Nano Super dengan layar 31,5 inci potret berpenyangga sendiri dan tiga kamera (IMX477, IMX219-77, C920); langkah yang berlaku ada di [docs/runbook-jetson.md](docs/runbook-jetson.md). Dokumen ini diperbarui setelah komponen final (M2).
+
 > Urutan perakitan dari komponen ke unit cermin pintar yang berfungsi. Rujuk `schematics/` (wiring), `enclosure/` (casing), dan dokumen modul terkait di tiap langkah.
 
 ## 0. Persiapan
@@ -31,7 +33,7 @@
 
 1. Micro-HDMI (HDMI0) -> panel; kabel USB touch -> USB 2.0 Pi.
 2. Pasang panel pada frame; sejajarkan area tampil dengan bagian mirror yang akan "menyala".
-3. Setup resolusi/rotasi: `display/waveshare-10.1-setup.md`.
+3. Setup resolusi/rotasi: `display/waveshare-10.1-setup.md` (arsip; untuk layar sekarang lihat runbook Jetson bagian 5).
 
 ## 5. Iluminasi
 

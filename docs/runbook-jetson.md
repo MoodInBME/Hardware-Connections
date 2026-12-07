@@ -1,16 +1,16 @@
 # Runbook Jetson: migrasi kode, uji pendahuluan, benchmark, dan penanganan masalah
 
-Status: diperbarui 3 Desember 2026 (sesi Cowork 16, lanjutan) dari log terminal Jetson pukul 17.25 WIB. Bagian 1 sampai 8 adalah urutan uji yang disarankan; bagian 9 sampai 12 adalah benchmark dan TensorRT; bagian 13 adalah tabel penanganan masalah. Tanda **[verifikasi]** berarti nilai belum dicek di perangkat ini.
+Status: diperbarui 7 Desember 2026 (sesi Cowork 17) dari log Jetson 3 Desember (`cek_jetson`, uji layanan, trtexec, Flutter). Bagian 1 sampai 8 adalah urutan uji, bagian 9 sampai 12 antarmuka, benchmark, dan TensorRT, bagian 13 penanganan masalah, bagian 14 langkah perbaikan dan uji sesi 17. Tanda **[verifikasi]** berarti belum dicek di perangkat ini.
 
 ## Keadaan Jetson yang tercatat (3 Desember 2026)
 
 | Butir                                   | Nilai dari log                                                                                                                             | Catatan                                                                                                                |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| Sistem                                  | Ubuntu 24.04, Python 3.12.3, mode daya `MAXN_SUPER` (ID 2; ada juga `15W` dan `25W`)                                                       | Versi L4T dan JetPack belum dicatat; Ubuntu 24.04 sesuai JetPack 7.2 [1] **[verifikasi: `cat /etc/nv_tegra_release`]** |
+| Sistem | L4T R39.2.2, Ubuntu 24.04.5, kernel 6.8.12-tegra, CUDA 13.3, TensorRT 11.4 (`/usr/bin/trtexec` v110401), Python 3.12.3, mode daya `MAXN_SUPER` (ID 2; ada juga `15W` dan `25W`) | Paket `nvidia-jetpack` tidak terpasang; versi dari `cek_jetson` 3 Des 18.31 |
 | IMX477 (Raspberry Pi HQ, lensa M12 55°) | `nvarguscamerasrc sensor-id=0`, `/dev/video2`, mode 3840x2160@30 dan 1920x1080@60                                                          | Peran di cermin belum ditetapkan (KK-KAMERA)                                                                           |
 | IMX219-77                               | `sensor-id=1`, `/dev/video3`, mode 3280x2464@21, 3280x1848@28, 1920x1080@30, 1640x1232@30, 1280x720@60                                     | Kamera gestur (ISU-139)                                                                                                |
 | Logitech C920                           | USB, `/dev/video0` dan `/dev/video1`                                                                                                       | Kamera wajah (ISU-139); 1280x720 hanya 30 fps dalam MJPG, YUYV 1280x720 maksimal 10 fps                                |
-| Layar                                   | Potret                                                                                                                                     | Ukuran piksel belum dicatat **[verifikasi: `xrandr --query`]**                                                         |
+| Layar | DP-1 1080 x 1920 potret (`xrandr` rotasi `right`), sesi X11 | Aplikasi Flutter `moodin_cermin` arm64 release berjalan potret dengan data simulasi |
 | Kode                                    | `~/MoodIn_Software` (versi lama, `inference.py` era GEMASTIK) dan `~/MoodIn_Interface` (cabang `web/kiosk-ui`, repo yang sudah diarsipkan) | Belum ada `layanan/` dan `scripts/bench_jetson.py`                                                                     |
 | venv lama                               | `~/MoodIn_Software/.venv` berisi torch yang tidak membawa kernel sm_87 (Orin)                                                              | Peringatan PyTorch "compute capability (CC) 8.7"; layanan baru tidak memerlukan torch                                  |
 
@@ -75,14 +75,14 @@ MAKEFLAGS="-j2" python -m pip install dlib
 python -c "import dlib; print(dlib.__version__)"
 ```
 
-mediapipe hanya untuk `layanan.gestur` dengan kamera. Venv lama sudah menjalankan MediaPipe di Jetson ini, jadi samakan versinya:
+mediapipe hanya untuk `layanan.gestur` dengan kamera, dan wajib dipasang tanpa dependensi:
 
 ```bash
-~/MoodIn_Software/.venv/bin/pip show mediapipe | head -2
-python -m pip install "mediapipe==<versi dari baris di atas>"
+python -m pip install --no-deps -r ~/MoodIn/Software-Architecture/requirements/jetson-nodeps.txt
+python -c "import mediapipe as mp; mp.solutions.hands.Hands(); print('mediapipe', mp.__version__)"
 ```
 
-Bila pip mencoba menaikkan NumPy ke 2.x saat memasang mediapipe, batalkan dan laporkan versinya; jangan lanjut dengan NumPy 2.
+Uji 3 Desember: `pip install mediapipe==0.10.14` tanpa `--no-deps` menarik opencv-contrib-python 5.1, NumPy 2.5, SciPy 1.18, jax, dan jaxlib ke venv. Sesudah itu kamera CSI tidak bisa dibuka (`Kamera csi:1 tidak bisa dibuka`) dan `bench_jetson.py` gagal di `cv2.resize`. Perbaikannya ada di bagian 14a.
 
 ## 4. Berkas model
 
@@ -204,20 +204,15 @@ Skrip mencatat ms per tahap, penyedia ONNX Runtime yang dipakai, dan ringkasan `
 
 ## 11. ONNX Runtime dengan GPU dan TensorRT
 
-ONNX Runtime GPU untuk Jetson harus cocok dengan versi CUDA JetPack. JetPack 7.2 membawa CUDA 13.2, cuDNN 9.20, dan TensorRT 10.16 [1]; wheel untuk JetPack 6 (CUDA 12.6) dari forum NVIDIA [3] tidak cocok **[verifikasi: sumber wheel untuk JetPack 7]**. Sampai wheel yang cocok tersedia, ukur GPU dengan `trtexec`:
+ONNX Runtime dari PyPI di Jetson ini (1.32.0) hanya punya penyedia CPU (dan Azure, yang tidak dipakai). Wheel GPU harus cocok dengan CUDA 13.3 dan TensorRT 11.4 yang terpasang **[verifikasi: sumber wheel]**; wheel untuk JetPack 6 (CUDA 12.6) dari forum NVIDIA [3] tidak cocok. Untuk sekarang, ukur GPU dengan `trtexec` (`/usr/bin/trtexec`, bukan `/usr/src/tensorrt/bin`).
 
-```bash
-TRT=/usr/src/tensorrt/bin/trtexec
-cd ~/moodin_runs/onnx
-$TRT --onnx=stgcn_b3_T90_lipatan0_fp32.onnx --saveEngine=stgcn_b3_fp16.engine --fp16 \
-     --minShapes=masukan:1x2x90x68 --optShapes=masukan:1x2x90x68 --maxShapes=masukan:8x2x90x68 \
-     2>&1 | tee ~/moodin_runs/jetson/trtexec_stgcn_fp16.log
-$TRT --onnx=stcrppg_acak_fp32.onnx --saveEngine=stcrppg_fp16.engine --fp16 \
-     2>&1 | tee ~/moodin_runs/jetson/trtexec_stcrppg_fp16.log
-grep -E "TensorRT version|Throughput|Latency: min" ~/moodin_runs/jetson/trtexec_*.log
-```
+TensorRT 11 menghapus semua opsi presisi trtexec (`--fp16`, `--int8`, `--best`): jaringan selalu _strongly typed_, jadi presisi mengikuti tipe di berkas ONNX [5]. Akibatnya:
 
-`--int8` tanpa cache kalibrasi memakai skala tiruan: latensinya sah, akurasinya tidak bermakna. STC-rPPG belum dilatih, jadi hanya waktunya yang diukur. Berkas `.engine` tetap di `~/moodin_runs/onnx` dan tidak masuk repo.
+- `trtexec --fp16` di TensorRT 11 hanya mencetak bantuan. Engine yang dibangun dari ONNX FP32 tanpa opsi itu adalah engine **FP32**, walau namanya `_fp16.engine` (log 3 Desember: "Precision: Strongly Typed").
+- Engine FP16 dibangun dari ONNX FP16 (`stgcn_b3_T90_lipatan0_fp16.onnx`, `stcrppg_acak_fp16.onnx` dari `v6_kuantisasi.py`). Masukan dan keluaran berkas itu tetap float32.
+- INT8 butuh ONNX dengan simpul kuantisasi eksplisit (Q/DQ); ONNX INT8 dinamis dari `v6_kuantisasi.py` bukan format itu. INT8 di TensorRT belum diuji.
+
+Perintahnya ada di bagian 14d. Berkas `.engine` tetap di `~/moodin_runs/onnx` dan tidak masuk repo.
 
 ## 12. Salin hasil ke laptop
 
@@ -249,11 +244,131 @@ Pindahkan arsip ke `D:\moodin_runs\jetson\`. Arsip hanya berisi laporan teks, JS
 | `Connection refused` ke `localhost:1883`                                               | mosquitto tidak berjalan                                                                                    | `sudo systemctl enable --now mosquitto`; `systemctl status mosquitto`                                                                                                                                              |
 | Notifikasi desktop "over-current"                                                      | papan meminta arus di atas batas mode daya                                                                  | `bash ~/MoodIn/Software-Architecture/check_power.sh`; bagian 2 kosong berarti tidak ada kejadian nyata. `in1` sekitar 5000 mV adalah rel masuk modul, bukan tanda catu USB-C **[verifikasi: skema papan pembawa]** |
 | Layar padam saat uji                                                                   | penghemat layar GNOME                                                                                       | `gsettings set org.gnome.desktop.session idle-delay 0`, atau `bash ~/MoodIn/Software-Architecture/prep_recording.sh` (kembalikan dengan `--restore`)                                                                                                         |
+| `trtexec --fp16` mencetak daftar opsi lalu berhenti | TensorRT 11 menghapus opsi presisi | Bangun dari ONNX FP16 (bagian 11 dan 14d) |
+| `Kamera csi:1 tidak bisa dibuka` padahal pratinjau GStreamer jalan | OpenCV pip (5.x, tanpa GStreamer) menutupi OpenCV apt, biasanya ikut mediapipe | Bagian 14a; `cek_jetson.sh` memberi baris `MASALAH` |
+| `cv2.error ... !ssize.empty() in function 'resize'` di bench | Potongan wajah kosong saat landmark di luar frame | Diperbaiki sesi 17: frame dilewati dan dihitung (`persen_frame_berwajah`) |
+| `Killed` setelah satu atau dua sesi inferensi | OOM killer: batch semua jendela sekaligus menumbuhkan arena memori ONNX Runtime | Diperbaiki sesi 17: inferensi per 8 jendela tanpa arena CPU; cek dengan bagian 14b |
+| `RuntimeWarning: Mean of empty slice` di `affect_windows.py` | Normalisasi frame tanpa landmark | Diperbaiki sesi 17; frame tanpa wajah tetap NaN dan dihitung di gerbang mutu |
+| Penyedia ONNX Runtime memuat `AzureExecutionProvider` | Wheel PyPI menyertakan penyedia Azure | Layanan kini memilih TensorRT, CUDA, lalu CPU secara eksplisit |
 | `apt` terkunci (`Could not get lock /var/lib/dpkg/lock-frontend`)                      | pembaruan otomatis sedang berjalan                                                                          | Tunggu selesai; jangan menghapus berkas kunci                                                                                                                                                                      |
 | Disk penuh                                                                             | pemasang CUDA `.run`, wheel, dan cache                                                                      | `df -h ~`; hapus berkas `.run` dan wheel yang tidak dipakai di home, `python -m pip cache purge`                                                                                                                   |
 | RAM habis, sistem tersendat                                                            | peramban dan kompilasi berjalan bersamaan                                                                   | Tutup peramban saat benchmark; `free -h`; kompilasi dlib dengan `MAKEFLAGS="-j2"`                                                                                                                                  |
 
 Bila sebuah masalah tidak ada di tabel: jalankan `bash scripts/cek_jetson.sh python`, simpan keluaran perintah yang gagal ke `~/moodin_runs/jetson/galat_<tanggal>.txt`, lalu bawa keduanya ke laptop. Jangan memperbaiki dengan mengubah kode di Jetson.
+
+## 14. Langkah perbaikan dan uji sesi 17
+
+Jalankan berurutan sesudah `git -C ~/MoodIn/Software-Architecture pull --ff-only` (commit sesi 17 harus sudah di-push dari laptop). Semua keluaran masuk `~/moodin_runs/jetson`; salin ke laptop setelah selesai (bagian 12). Jalankan hanya Flutter, mosquitto, dan layanan yang diuji; tutup pratinjau kamera dan peramban.
+
+### 14a. OpenCV sistem, NumPy 1.x, dlib, mediapipe tanpa dependensi
+
+```bash
+source ~/venv-moodin/bin/activate
+cd ~/MoodIn/Software-Architecture
+python -m pip uninstall -y opencv-python opencv-contrib-python opencv-python-headless opencv-contrib-python-headless \
+  numpy scipy jax jaxlib ml_dtypes opt_einsum mediapipe
+python -m pip install -r requirements/jetson-layanan.txt
+python -m pip install --no-deps -r requirements/jetson-nodeps.txt
+python -c "import cv2, numpy, scipy, dlib; print(cv2.__version__, cv2.__file__); print(numpy.__version__, scipy.__version__, dlib.__version__)"
+python -c "import mediapipe as mp; mp.solutions.hands.Hands(); print('mediapipe', mp.__version__)"
+bash scripts/cek_jetson.sh python
+python -m pip freeze --local > ~/moodin_runs/jetson/beku_venv-moodin.txt
+```
+
+Harap: OpenCV 4.6.0 dari `/usr/lib/python3/dist-packages`, NumPy 1.26.4, SciPy 1.11.4, `GStreamer: YES`, dan `Jumlah MASALAH: 0`. Bila dlib hilang setelah langkah ini, pasang lagi dengan `MAKEFLAGS="-j2" python -m pip install dlib`. Berkas `beku_venv-moodin.txt` dibawa ke laptop untuk mengganti `requirements/beku/jetson-venv-moodin.txt`.
+
+### 14b. Penyebab `Killed`
+
+```bash
+sudo dmesg -T | grep -iE "out of memory|killed process|oom-kill" | tail -n 5
+free -h; swapon --show
+sudo apt install -y time
+tegrastats --interval 1000 > ~/moodin_runs/jetson/tegrastats_inferensi.log &
+PID_TEG=$!
+/usr/bin/time -v python -m layanan.inferensi --mode nyata --kamera webcam:0 --detik 420 \
+  --stgcn-onnx ~/moodin_runs/onnx/stgcn_b3_T90_lipatan0_fp32.onnx \
+  --dlib-model ~/models/shape_predictor_68_face_landmarks.dat \
+  --yunet-model ~/models/face_detection_yunet_2023mar.onnx 2> ~/moodin_runs/jetson/time_inferensi.txt &
+PID_INF=$!
+```
+
+Selama 7 menit itu, mulai tiga sesi dari terminal lain dengan perintah `mosquitto_pub` di bagian 8 (satu tiap 2 menit), sambil duduk di depan C920. Lalu:
+
+```bash
+wait $PID_INF; kill $PID_TEG
+grep -E "Maximum resident|Percent of CPU|Exit status" ~/moodin_runs/jetson/time_inferensi.txt
+grep -o "RAM [0-9]*/[0-9]*MB" ~/moodin_runs/jetson/tegrastats_inferensi.log | sort -t' ' -k2 -n | tail -n 1
+sudo dmesg -T | grep -iE "out of memory|killed process" | tail -n 3
+```
+
+Baris `Killed process ... (python)` di dmesg sebelum perbaikan membuktikan OOM. Sesudah perbaikan, tiga sesi harus selesai tanpa `Killed`; catat RSS maksimum.
+
+### 14c. Benchmark 5 menit dengan wajah di depan C920
+
+```bash
+python scripts/bench_jetson.py --detik 300 --kamera /dev/video0 \
+  --dlib-model ~/models/shape_predictor_68_face_landmarks.dat \
+  --yunet-model ~/models/face_detection_yunet_2023mar.onnx \
+  --stgcn-onnx ~/moodin_runs/onnx/stgcn_b3_T90_lipatan0_fp32.onnx \
+  --stcrppg-onnx ~/moodin_runs/onnx/stcrppg_acak_fp32.onnx \
+  --keluaran ~/moodin_runs/jetson
+python - <<'EOF'
+import glob, json
+d = json.load(open(sorted(glob.glob("/home/nvidia/moodin_runs/jetson/bench_jetson_*.json"))[-1]))
+print("fps", d["fps"], "berwajah %", d["persen_frame_berwajah"], "dilewati", d["frame_dilewati_tanpa_wajah"])
+print({k: v.get("median") for k, v in d["ms"].items()})
+EOF
+```
+
+### 14d. Engine FP16 yang benar dan selisihnya terhadap FP32
+
+Salin `stgcn_b3_T90_lipatan0_fp16.onnx` dan `stcrppg_acak_fp16.onnx` terbaru dari `D:\moodin_runs\v6_kuantisasi` ke `~/moodin_runs/onnx`.
+
+```bash
+cd ~/moodin_runs/onnx
+BENTUK="--minShapes=masukan:1x2x90x68 --optShapes=masukan:1x2x90x68 --maxShapes=masukan:100x2x90x68"
+trtexec --onnx=stgcn_b3_T90_lipatan0_fp32.onnx --saveEngine=stgcn_fp32.engine $BENTUK 2>&1 | tee ~/moodin_runs/jetson/trtexec_stgcn_fp32.log
+trtexec --onnx=stgcn_b3_T90_lipatan0_fp16.onnx --saveEngine=stgcn_fp16.engine $BENTUK 2>&1 | tee ~/moodin_runs/jetson/trtexec_stgcn_fp16.log
+trtexec --onnx=stcrppg_acak_fp16.onnx --saveEngine=stcrppg_fp16.engine 2>&1 | tee ~/moodin_runs/jetson/trtexec_stcrppg_fp16.log
+grep -E "TensorRT version|Latency: min|GPU Compute Time: min" ~/moodin_runs/jetson/trtexec_*fp*.log
+
+cd ~/MoodIn/Software-Architecture
+python -m scripts.banding_trtexec buat --keluaran ~/moodin_runs/jetson/masukan100.bin
+for PRESISI in fp32 fp16; do
+  trtexec --loadEngine=$HOME/moodin_runs/onnx/stgcn_$PRESISI.engine --shapes=masukan:100x2x90x68 \
+    --loadInputs=masukan:$HOME/moodin_runs/jetson/masukan100.bin \
+    --exportOutput=$HOME/moodin_runs/jetson/keluaran_$PRESISI.json --iterations=1 --warmUp=0 --duration=0
+done
+python -m scripts.banding_trtexec banding --fp32 ~/moodin_runs/jetson/keluaran_fp32.json \
+  --fp16 ~/moodin_runs/jetson/keluaran_fp16.json --onnx ~/moodin_runs/onnx/stgcn_b3_T90_lipatan0_fp32.onnx \
+  --masukan ~/moodin_runs/jetson/masukan100.bin --keluaran ~/moodin_runs/jetson/banding_fp16.json
+```
+
+Latensi diambil dari baris `Latency` (batch 1). Selisih keluaran FP16 terhadap FP32 pada 100 jendela ada di `banding_fp16.json`. Format JSON `--exportOutput` **[verifikasi]**: bila skrip gagal membaca, kirim 20 baris pertama berkas itu.
+
+### 14e. Gestur IMX219 dengan MQTT
+
+```bash
+mosquitto_sub -h localhost -t moodin/gesture/event -v > ~/moodin_runs/jetson/gestur_60s.txt &
+PID_SUB=$!
+/usr/bin/time -v python -m layanan.gestur --kamera csi:1 --detik 60 2> ~/moodin_runs/jetson/time_gestur.txt
+kill $PID_SUB
+wc -l < ~/moodin_runs/jetson/gestur_60s.txt
+grep -c pointer ~/moodin_runs/jetson/gestur_60s.txt
+grep -E "Percent of CPU|Maximum resident" ~/moodin_runs/jetson/time_gestur.txt
+```
+
+Gerakkan telunjuk di depan IMX219 selama 60 detik. Jumlah pesan `pointer` dibagi 60 adalah laju peristiwa per detik (batas atas fps pelacakan tangan). Bila kamera gagal dibuka, coba `--lebar 1280 --tinggi 720` dan cek 14a.
+
+### 14f. Satu sesi lengkap mode nyata
+
+1. Terminal 1: `./build/linux/arm64/release/bundle/moodin_cermin` dari `~/MoodIn/Interface-App`.
+2. Terminal 2: `python -m layanan.inferensi --mode nyata --kamera webcam:0` dengan tiga argumen model seperti 14b, tanpa `--detik`.
+3. Di layar cermin, tekan Mulai, berdiri di depan C920 selama 60 detik.
+4. Tunggu kartu hasil. Lencana harus **Model nyata**, atau layar "Data belum cukup, ulangi" beserta alasannya.
+5. Tangkap layar tanpa jendela lain yang memuat wajah: `gnome-screenshot -f ~/moodin_runs/jetson/hasil_mode_nyata.png` (layar ukur MoodIn tidak menampilkan kamera).
+
+Catat di laporan: lencana, label, `face_tracked_ratio`, `pulse_snr_db` (dari `mosquitto_sub -t moodin/inference/result`), dan apakah proses tetap hidup sesudah sesi.
 
 ## Rujukan
 
@@ -264,3 +379,5 @@ Bila sebuah masalah tidak ada di tabel: jalankan `bash scripts/cek_jetson.sh pyt
 [3] NVIDIA Developer Forums, "Onnxruntime for jetpack 6.2." https://forums.developer.nvidia.com/t/onnxruntime-for-jetpack-6-2/325234
 
 [4] OpenCV, "face_detection_yunet README," Hugging Face. https://huggingface.co/opencv/face_detection_yunet/blob/main/README.md
+
+[5] NVIDIA, "Migrating trtexec Usage from TensorRT 10.x to 11.x," TensorRT Documentation. https://docs.nvidia.com/deeplearning/tensorrt/latest/api/migration/tensorrt-10x-to-11x-trtexec.html

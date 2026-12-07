@@ -23,7 +23,7 @@ Repositori ini bagian dari proyek [MoodIn](https://github.com/MoodInBME/MoodIn-m
 </p>
 
 > [!NOTE]
-> **Status (28 Okt 2026):** dokumen di repositori ini masih versi era GEMASTIK, sama dengan tag [`gemastik-xix-2026`](https://github.com/MoodInBME/Hardware-Connections/tree/gemastik-xix-2026). Beberapa komponen akan berubah mengikuti bimbingan. Tabel di bawah menandai mana yang tetap dan mana yang menunggu keputusan.
+> **Status (7 Des 2026):** Jetson sudah dirakit dengan tiga kamera dan layar potret; aplikasi cermin berjalan dengan data simulasi, dan inferensi wajah nyata masih diuji. Panduan kerja di Jetson ada di [docs/runbook-jetson.md](docs/runbook-jetson.md). Dokumen era GEMASTIK (tag [`gemastik-xix-2026`](https://github.com/MoodInBME/Hardware-Connections/tree/gemastik-xix-2026)) ditandai di tabel status dokumen.
 
 ## 1. Komponen prototipe
 
@@ -39,20 +39,20 @@ Prototipe era GEMASTIK sudah memiliki seluruh rantai perangkat keras, dari kamer
   <tr>
     <td align="center"><img src=".github/readme/ikon/hw-jetson.png" width="34" alt=""></td>
     <td><b>Komputer edge</b></td>
-    <td>NVIDIA Jetson Orin Nano Super 8 GB, Ubuntu 24.04, JetPack 7.2</td>
+    <td>NVIDIA Jetson Orin Nano Super 8 GB, L4T R39.2.2 (Ubuntu 24.04), CUDA 13.3, TensorRT 11.4</td>
     <td>Tetap</td>
   </tr>
   <tr>
     <td align="center"><img src=".github/readme/ikon/hw-kamera.png" width="34" alt=""></td>
     <td><b>Kamera</b></td>
-    <td>Arducam IMX477 (RGB, filter IR-cut tetap) dengan lensa M12 55°</td>
-    <td>Opsi modul dengan IR-cut bermotor menunggu bimbingan</td>
+    <td>Logitech C920 (USB) untuk wajah; IMX219-77 (CSI) untuk gestur; IMX477 (CSI, lensa M12 55°) terpasang</td>
+    <td>Peran IMX477 dan kamera gestur menunggu keputusan bimbingan</td>
   </tr>
   <tr>
     <td align="center"><img src=".github/readme/ikon/hw-layar.png" width="34" alt=""></td>
     <td><b>Layar</b></td>
-    <td>Waveshare 10,1" 1024×600</td>
-    <td>Akan diganti dengan layar yang lebih besar</td>
+    <td>ViewSonic 31,5 inci, potret 1080×1920 lewat DisplayPort</td>
+    <td>Dipakai; Waveshare 10,1 inci era GEMASTIK tidak dipakai lagi</td>
   </tr>
   <tr>
     <td align="center"><img src=".github/readme/ikon/hw-cermin.png" width="34" alt=""></td>
@@ -76,9 +76,9 @@ Prototipe era GEMASTIK sudah memiliki seluruh rantai perangkat keras, dari kamer
 
 Angka daya, termal, dan FoV di dokumen era GEMASTIK perlu diukur atau dihitung ulang setelah komponen final.
 
-## 2. Menyalakan kamera CSI (IMX477 di Jetson)
+## 2. Menyalakan kamera CSI (IMX477 dan IMX219 di Jetson)
 
-Kamera IMX477 di Jetson Orin Nano Super memakai kabel CSI dengan adapter **15-pin ke 22-pin**. Error **`-121`** biasanya menandakan masalah kabel: terbalik, tidak terkunci, atau terlalu panjang.
+Kamera IMX477 dan IMX219 di Jetson Orin Nano Super memakai kabel CSI dengan adapter **15-pin ke 22-pin**. Pada uji 3 Desember 2026, `sensor-id=0` adalah IMX477 dan `sensor-id=1` adalah IMX219; C920 terbaca sebagai `/dev/video0`. Pratinjau ketiganya: `scripts/pratinjau_kamera.sh` di Software-Architecture. Error **`-121`** biasanya menandakan masalah kabel: terbalik, tidak terkunci, atau terlalu panjang.
 
 Urutan diagnosis:
 
@@ -95,7 +95,8 @@ _Frame_ dan rekaman uji kamera yang memuat wajah tidak di-commit. Simpan di luar
 Hardware-Connections/
 ├── bom/                  daftar komponen dan harga (era GEMASTIK)
 ├── camera-module/        lensa, FoV, konfigurasi IMX477, uji atenuasi cermin
-├── display/              pemasangan layar Waveshare (era GEMASTIK)
+├── display/              pemasangan layar Waveshare (arsip era GEMASTIK)
+├── docs/                 runbook Jetson dan panduan ukur komponen
 ├── enclosure/            CAD (STP), STL, berkas cetak, pengaturan cetak
 ├── network/              jaringan dan MQTT
 ├── power/                anggaran dan log pengukuran daya
@@ -113,17 +114,21 @@ Folder `jetson/` untuk skrip integrasi dan _deployment_ ditambahkan setelah skri
 | `camera-module/fov-calculation.md`, `lens-m12-selection.md`      | Berlaku untuk lensa M12 55°; hitung ulang bila lensa atau jarak kerja berubah |
 | `camera-module/imx477-jetson-config.md`, `troubleshooting.md`    | Berlaku sebagian; dirapikan di M2                                             |
 | `camera-module/mirror-attenuation-tests.md`                      | Log uji era GEMASTIK; diulang setelah susunan cermin final                    |
-| `display/waveshare-10.1-setup.md`                                | Era GEMASTIK; layar akan diganti                                              |
-| `bom/full-bom.csv`, `power/`, `schematics/`, `assembly-guide.md` | Era GEMASTIK; diperbarui setelah komponen final (M2)                          |
+| `display/waveshare-10.1-setup.md`                                | **Arsip.** Layar sudah diganti; rotasi potret ada di runbook Jetson bagian 5 |
+| `docs/runbook-jetson.md`                                         | Berlaku; langkah uji dan penanganan masalah Jetson, diperbarui 7 Des 2026     |
+| `docs/panduan-ukur-komponen.md`                                  | Berlaku; kolom ukuran diisi dari jangka sorong                               |
+| `bom/full-bom.csv`, `power/`, `schematics/`, `assembly-guide.md` | Era GEMASTIK, diberi catatan di awal berkas; diperbarui setelah komponen final (M2) |
 | `enclosure/`                                                     | Desain era GEMASTIK; direvisi mengikuti layar dan kamera baru                 |
 | `network/mqtt-tls-config.md`                                     | **Arsip.** Tahap Pra-TA tidak memakai TLS                                     |
-| `network/mqtt-topic-schema.md`                                   | **Arsip.** Mengacu kontrak v1.0.0; kontrak yang berlaku 2.0.0 di MoodIn-master |
+| `network/mqtt-topic-schema.md`                                   | **Arsip.** Mengacu kontrak v1.0.0; kontrak yang berlaku 2.1.0 di MoodIn-master |
 | `network/wifi-provisioning.md`                                   | Ditinjau di M2                                                                |
 
 ## 5. Pekerjaan berikutnya (M2)
 
-- [ ] Keputusan bimbingan: kamera, layar pengganti, susunan cermin, dan pencahayaan.
-- [ ] Uji kamera di Jetson dengan susunan cermin yang baru.
+- [x] Layar pengganti (31,5 inci potret) dan tiga kamera terbaca di Jetson.
+- [ ] Keputusan bimbingan: peran IMX477, kamera gestur, susunan cermin, dan pencahayaan.
+- [ ] Uji inferensi wajah nyata dan gestur di Jetson (runbook bagian 14).
+- [ ] Dudukan akrilik untuk Jetson, C920, dan IMX219 (Fusion).
 - [ ] Skrip diagnosis Jetson dipindah dari Software-Architecture ke folder `jetson/` di repo ini.
 - [ ] BOM, daya, dan termal diperbarui setelah komponen final.
 

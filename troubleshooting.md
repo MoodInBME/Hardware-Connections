@@ -22,7 +22,9 @@
 | Throttling / panas | ventilasi kurang | cek `vcgencmd get_throttled`; tambah aliran udara |
 | LED tidak menyala/redup | catu/MOSFET/ground | cek common ground; ukur tegangan rail LED |
 
-## Display Waveshare 10.1"
+## Display Waveshare 10.1" (arsip)
+
+Bagian ini untuk panel era GEMASTIK. Layar 31,5 inci potret di Jetson: runbook Jetson bagian 5 dan 13.
 
 | Gejala | Tindakan |
 | --- | --- |
@@ -50,6 +52,8 @@
 | Support susah dilepas | batasi support ke overhang > 50°; hindari di permukaan tampak |
 
 ## Jetson (rencana peningkatan)
+
+Penanganan masalah Jetson yang terbaru ada di `docs/runbook-jetson.md` bagian 13 dan 14. Isi di bawah ini era GEMASTIK.
 
 | Gejala | Tindakan |
 | --- | --- |

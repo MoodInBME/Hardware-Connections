@@ -1,5 +1,7 @@
 # Distribusi Daya — MoodIn
 
+> **Era GEMASTIK, belum diperbarui (7 Des 2026).** Baris panel Waveshare 10,1 inci di bawah tidak berlaku lagi; daya layar 31,5 inci belum diukur. Perangkat tahap Pra-TA adalah Jetson Orin Nano Super dengan layar 31,5 inci potret berpenyangga sendiri dan tiga kamera (IMX477, IMX219-77, C920); langkah yang berlaku ada di [docs/runbook-jetson.md](../docs/runbook-jetson.md). Dokumen ini diperbarui setelah komponen final (M2).
+
 > Peta jalur daya dari sumber ke setiap beban. Angka konsumsi & anggaran ada di `power/power-budget-calc.md`; pengukuran aktual di `power/measured-current-log.csv`.
 
 ## 1. Topologi Daya
