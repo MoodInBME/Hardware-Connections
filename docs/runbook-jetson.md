@@ -101,7 +101,7 @@ Cek bahwa YuNet bisa dimuat oleh OpenCV apt:
 python -c "import cv2; d=cv2.FaceDetectorYN.create('$HOME/models/face_detection_yunet_2023mar.onnx','',(640,480)); print('YuNet ok', cv2.__version__)"
 ```
 
-Bila gagal dengan galat parser ONNX, OpenCV apt kemungkinan terlalu lama untuk berkas 2023mar **[verifikasi: versi OpenCV minimum tidak tertulis di README model [4]]**; laporkan versi `cv2` sebelum mengganti model.
+Bila gagal dengan error parser ONNX, OpenCV apt kemungkinan terlalu lama untuk berkas 2023mar **[verifikasi: versi OpenCV minimum tidak tertulis di README model [4]]**; laporkan versi `cv2` sebelum mengganti model.
 
 ## 5. Layar potret
 
@@ -122,7 +122,7 @@ bash scripts/pratinjau_kamera.sh --kamera c920 --lebar 1080 --detik 30
 bash scripts/pratinjau_kamera.sh --kamera imx219,c920 --imx219-id 1
 ```
 
-Skrip memakai `queue` di tiap cabang dan format `I420` yang sama sebelum `compositor`, sehingga galat "Impossible to configure latency" dan `not-negotiated` dari log 3 Desember tidak muncul. IMX219 diminta 1640x1232@30 (mode biner penuh, rasio 4:3); permintaan 1280x720@30 di log membuat Argus memilih mode 1920x1080, yang pada IMX219 umumnya hasil potong tengah sehingga sudut pandang lebih sempit **[verifikasi]**.
+Skrip memakai `queue` di tiap cabang dan format `I420` yang sama sebelum `compositor`, sehingga error "Impossible to configure latency" dan `not-negotiated` dari log 3 Desember tidak muncul. IMX219 diminta 1640x1232@30 (mode biner penuh, rasio 4:3); permintaan 1280x720@30 di log membuat Argus memilih mode 1920x1080, yang pada IMX219 umumnya hasil potong tengah sehingga sudut pandang lebih sempit **[verifikasi]**.
 
 Yang dicek di pratinjau:
 
@@ -237,7 +237,7 @@ Pindahkan arsip ke `D:\moodin_runs\jetson\`. Arsip hanya berisi laporan teks, JS
 | C920 hanya 10 fps pada 1280x720                                                        | format YUYV                                                                                                 | Minta MJPG (skrip pratinjau dan `bench_jetson.py` sudah melakukannya). Layanan inferensi memakai 640x480, yang 30 fps juga dalam YUYV                                                                              |
 | FPS C920 turun di ruangan redup                                                        | eksposur otomatis memperpanjang waktu eksposur                                                              | `bash scripts/kunci_kontrol_uvc.sh /dev/videoN` sesudah cahaya stabil                                                                                                                                              |
 | `cek_jetson.sh`: `OpenCV tanpa GStreamer` atau `opencv-python ... terpasang lewat pip` | pip memasang OpenCV yang menutupi OpenCV apt                                                                | `python -m pip uninstall -y opencv-python opencv-contrib-python opencv-python-headless opencv-contrib-python-headless`                                                                                             |
-| `cek_jetson.sh`: `numpy 2.x` atau galat "compiled using NumPy 1.x"                     | sebuah paket menaikkan NumPy                                                                                | `python -m pip install "numpy<2"`; bila tetap kacau, buat ulang venv                                                                                                                                               |
+| `cek_jetson.sh`: `numpy 2.x` atau error "compiled using NumPy 1.x"                     | sebuah paket menaikkan NumPy                                                                                | `python -m pip install "numpy<2"`; bila tetap kacau, buat ulang venv                                                                                                                                               |
 | venv rusak atau paket saling bertabrakan                                               | pemasangan bertumpuk                                                                                        | `deactivate; rm -rf ~/venv-moodin`, lalu ulangi bagian 3. Paket apt dan folder repo tidak tersentuh                                                                                                                |
 | `onnxruntime` hanya `CPUExecutionProvider`                                             | wheel PyPI aarch64 memang CPU saja                                                                          | Normal untuk tahap ini; lihat bagian 11                                                                                                                                                                            |
 | YuNet gagal dimuat                                                                     | versi OpenCV apt dan berkas model tidak cocok                                                               | Catat `cv2.__version__`, bawa ke sesi berikut                                                                                                                                                                      |
@@ -247,7 +247,7 @@ Pindahkan arsip ke `D:\moodin_runs\jetson\`. Arsip hanya berisi laporan teks, JS
 | `trtexec --fp16` mencetak daftar opsi lalu berhenti | TensorRT 11 menghapus opsi presisi | Bangun dari ONNX FP16 (bagian 11 dan 14d) |
 | `Kamera csi:1 tidak bisa dibuka` padahal pratinjau GStreamer jalan | OpenCV pip (5.x, tanpa GStreamer) menutupi OpenCV apt, biasanya ikut mediapipe | Bagian 14a; `cek_jetson.sh` memberi baris `MASALAH` |
 | `cv2.error ... !ssize.empty() in function 'resize'` di bench | Potongan wajah kosong saat landmark di luar frame | Diperbaiki sesi 17: frame dilewati dan dihitung (`persen_frame_berwajah`) |
-| `Killed` setelah satu atau dua sesi inferensi | OOM killer: batch semua jendela sekaligus menumbuhkan arena memori ONNX Runtime | Diperbaiki sesi 17: inferensi per 8 jendela tanpa arena CPU; cek dengan bagian 14b |
+| `Killed` setelah satu atau dua sesi inferensi | OOM killer: batch semua window sekaligus menumbuhkan arena memori ONNX Runtime | Diperbaiki sesi 17: inferensi per 8 window tanpa arena CPU; cek dengan bagian 14b |
 | `RuntimeWarning: Mean of empty slice` di `affect_windows.py` | Normalisasi frame tanpa landmark | Diperbaiki sesi 17; frame tanpa wajah tetap NaN dan dihitung di gerbang mutu |
 | Penyedia ONNX Runtime memuat `AzureExecutionProvider` | Wheel PyPI menyertakan penyedia Azure | Layanan kini memilih TensorRT, CUDA, lalu CPU secara eksplisit |
 | `apt` terkunci (`Could not get lock /var/lib/dpkg/lock-frontend`)                      | pembaruan otomatis sedang berjalan                                                                          | Tunggu selesai; jangan menghapus berkas kunci                                                                                                                                                                      |
@@ -344,7 +344,7 @@ python -m scripts.banding_trtexec banding --fp32 ~/moodin_runs/jetson/keluaran_f
   --masukan ~/moodin_runs/jetson/masukan100.bin --keluaran ~/moodin_runs/jetson/banding_fp16.json
 ```
 
-Latensi diambil dari baris `Latency` (batch 1). Selisih keluaran FP16 terhadap FP32 pada 100 jendela ada di `banding_fp16.json`. Format JSON `--exportOutput` **[verifikasi]**: bila skrip gagal membaca, kirim 20 baris pertama berkas itu.
+Latensi diambil dari baris `Latency` (batch 1). Selisih keluaran FP16 terhadap FP32 pada 100 window ada di `banding_fp16.json`. Format JSON `--exportOutput` **[verifikasi]**: bila skrip gagal membaca, kirim 20 baris pertama berkas itu.
 
 ### 14e. Gestur IMX219 dengan MQTT
 

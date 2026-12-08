@@ -33,9 +33,9 @@ Nama kontrol berbeda antarversi kernel (misalnya `exposure_auto` dan `auto_expos
 
 `scripts/uji_banding_kamera.py` membuka kamera dengan backend pilihan dan **hanya menulis angka ke CSV**, tanpa menyimpan frame:
 
-- rerata dan simpangan baku selang antar-frame dari cap waktu;
+- mean dan standar deviasi selang antar-frame dari cap waktu;
 - jumlah frame hilang;
-- rerata kecerahan (luma) daerah wajah per jendela 10 detik, sebagai indikator relatif.
+- mean kecerahan (luma) daerah wajah per window 10 detik, sebagai indikator relatif.
 
 Simpan keluaran CSV di luar repo. Jalankan kedua backend pada lampu, jarak, dan durasi yang sama.
 
