@@ -90,18 +90,18 @@ Salin dari laptop lewat flashdisk atau `scp` (berkas ini tidak pernah masuk repo
 
 | Dari laptop                                                                                | Ke Jetson             |
 | ------------------------------------------------------------------------------------------ | --------------------- |
-| `D:\models\face_detection_yunet_2023mar.onnx`                                              | `~/models/`           |
+| `D:\models\face_detection_yunet_2026may.onnx` (sejak sesi 19, lihat bagian 15)            | `~/models/`           |
 | `D:\models\shape_predictor_68_face_landmarks.dat`                                          | `~/models/`           |
 | `D:\moodin_runs\v6_kuantisasi\stgcn_b3_T90_lipatan0_fp32.onnx`, `_fp16.onnx`, `_int8.onnx` | `~/moodin_runs/onnx/` |
 | `D:\moodin_runs\v6_kuantisasi\stcrppg_acak_fp32.onnx`, `stcrppg_acak_fp16.onnx`            | `~/moodin_runs/onnx/` |
 
-Cek bahwa YuNet bisa dimuat oleh OpenCV apt:
+Cek SHA-256 model terhadap `Software-Architecture/docs/sumber-model.md` (bagian 15 untuk YuNet):
 
 ```bash
-python -c "import cv2; d=cv2.FaceDetectorYN.create('$HOME/models/face_detection_yunet_2023mar.onnx','',(640,480)); print('YuNet ok', cv2.__version__)"
+python ~/MoodIn/Software-Architecture/scripts/cek_model.py ~/models/face_detection_yunet_2026may.onnx ~/models/shape_predictor_68_face_landmarks.dat
 ```
 
-Bila gagal dengan error parser ONNX, OpenCV apt kemungkinan terlalu lama untuk berkas 2023mar **[verifikasi: versi OpenCV minimum tidak tertulis di README model [4]]**; laporkan versi `cv2` sebelum mengganti model.
+Sampai sesi 18, bagian ini memakai `cv2.FaceDetectorYN` dengan berkas 2023mar. OpenCV apt 4.6 tidak bisa memuatnya, dan berkas 2022mar yang lalu dipasang di Jetson (dari Hugging Face, SHA-256 tidak dicek) melaporkan wajah pada gambar hitam. Sejak sesi 19 YuNet berjalan lewat ONNX Runtime dengan berkas 2026may, tidak bergantung versi OpenCV.
 
 ## 5. Layar potret
 
@@ -157,22 +157,22 @@ cd ~/MoodIn/Software-Architecture
 python -m layanan.inferensi --mode nyata --kamera webcam:0 \
   --stgcn-onnx ~/moodin_runs/onnx/stgcn_b3_T90_lipatan0_fp32.onnx \
   --dlib-model ~/models/shape_predictor_68_face_landmarks.dat \
-  --yunet-model ~/models/face_detection_yunet_2023mar.onnx
+  --yunet-model ~/models/face_detection_yunet_2026may.onnx
 ```
 
-Terminal 3 (mulai satu sesi 60 detik tanpa UI):
+Terminal 3 (mulai satu sesi 120 detik tanpa UI):
 
 ```bash
 mosquitto_pub -h localhost -t moodin/ui/command -q 1 \
   -m "{\"session_id\":\"uji-$(date +%H%M%S)\",\"command\":\"start_session\",\"params\":{},\"schema_version\":\"2.1.0\",\"ts\":$(date +%s%3N)}"
 ```
 
-Berdiri di depan cermin selama 60 detik. Harapan di terminal 1: `moodin/signal/quality` tiap detik, lalu satu `moodin/inference/result` dengan `simulated: false`. Bila `quality_passed` bernilai `false`, lihat `face_tracked_ratio` (ambang 0,8) dan `pulse_snr_db` (ambang -3 dB); kedua ambang masih sementara (ISU-140). Kamera hanya dibuka oleh layanan ini; tutup pratinjau dan layanan gestur yang memakai C920 sebelumnya (ISU-139).
+Berdiri di depan cermin selama 120 detik. Harapan di terminal 1: `moodin/signal/quality` tiap detik, lalu satu `moodin/inference/result` dengan `simulated: false`. Bila `quality_passed` bernilai `false`, lihat `face_tracked_ratio` (ambang 0,8) dan `pulse_snr_db` (ambang -3 dB); kedua ambang masih sementara (ISU-140). Kamera hanya dibuka oleh layanan ini; tutup pratinjau dan layanan gestur yang memakai C920 sebelumnya (ISU-139).
 
 Layanan gestur memakai IMX219 secara terpisah:
 
 ```bash
-python -m layanan.gestur --kamera csi:1
+python -m layanan.gestur --kamera csi:0
 ```
 
 ## 9. Antarmuka Flutter
@@ -194,7 +194,7 @@ Jendela memakai kanvas 1080 x 1920 dan menyesuaikan dengan area kerja layar (ISU
 sudo nvpmodel -q
 python scripts/bench_jetson.py --detik 300 --kamera /dev/video0 \
   --dlib-model ~/models/shape_predictor_68_face_landmarks.dat \
-  --yunet-model ~/models/face_detection_yunet_2023mar.onnx \
+  --yunet-model ~/models/face_detection_yunet_2026may.onnx \
   --stgcn-onnx ~/moodin_runs/onnx/stgcn_b3_T90_lipatan0_fp32.onnx \
   --stcrppg-onnx ~/moodin_runs/onnx/stcrppg_acak_fp32.onnx \
   --keluaran ~/moodin_runs/jetson
@@ -288,7 +288,7 @@ PID_TEG=$!
 /usr/bin/time -v python -m layanan.inferensi --mode nyata --kamera webcam:0 --detik 420 \
   --stgcn-onnx ~/moodin_runs/onnx/stgcn_b3_T90_lipatan0_fp32.onnx \
   --dlib-model ~/models/shape_predictor_68_face_landmarks.dat \
-  --yunet-model ~/models/face_detection_yunet_2023mar.onnx 2> ~/moodin_runs/jetson/time_inferensi.txt &
+  --yunet-model ~/models/face_detection_yunet_2026may.onnx 2> ~/moodin_runs/jetson/time_inferensi.txt &
 PID_INF=$!
 ```
 
@@ -308,7 +308,7 @@ Baris `Killed process ... (python)` di dmesg sebelum perbaikan membuktikan OOM. 
 ```bash
 python scripts/bench_jetson.py --detik 300 --kamera /dev/video0 \
   --dlib-model ~/models/shape_predictor_68_face_landmarks.dat \
-  --yunet-model ~/models/face_detection_yunet_2023mar.onnx \
+  --yunet-model ~/models/face_detection_yunet_2026may.onnx \
   --stgcn-onnx ~/moodin_runs/onnx/stgcn_b3_T90_lipatan0_fp32.onnx \
   --stcrppg-onnx ~/moodin_runs/onnx/stcrppg_acak_fp32.onnx \
   --keluaran ~/moodin_runs/jetson
@@ -351,7 +351,7 @@ Latensi diambil dari baris `Latency` (batch 1). Selisih keluaran FP16 terhadap F
 ```bash
 mosquitto_sub -h localhost -t moodin/gesture/event -v > ~/moodin_runs/jetson/gestur_60s.txt &
 PID_SUB=$!
-/usr/bin/time -v python -m layanan.gestur --kamera csi:1 --detik 60 2> ~/moodin_runs/jetson/time_gestur.txt
+/usr/bin/time -v python -m layanan.gestur --kamera csi:0 --detik 60 2> ~/moodin_runs/jetson/time_gestur.txt
 kill $PID_SUB
 wc -l < ~/moodin_runs/jetson/gestur_60s.txt
 grep -c pointer ~/moodin_runs/jetson/gestur_60s.txt
@@ -364,11 +364,85 @@ Gerakkan telunjuk di depan IMX219 selama 60 detik. Jumlah pesan `pointer` dibagi
 
 1. Terminal 1: `./build/linux/arm64/release/bundle/moodin_cermin` dari `~/MoodIn/Interface-App`.
 2. Terminal 2: `python -m layanan.inferensi --mode nyata --kamera webcam:0` dengan tiga argumen model seperti 14b, tanpa `--detik`.
-3. Di layar cermin, tekan Mulai, berdiri di depan C920 selama 60 detik.
+3. Di layar cermin, tekan Mulai, berdiri di depan C920 selama 120 detik.
 4. Tunggu kartu hasil. Lencana harus **Model nyata**, atau layar "Data belum cukup, ulangi" beserta alasannya.
 5. Tangkap layar tanpa jendela lain yang memuat wajah: `gnome-screenshot -f ~/moodin_runs/jetson/hasil_mode_nyata.png` (layar ukur MoodIn tidak menampilkan kamera).
 
 Catat di laporan: lencana, label, `face_tracked_ratio`, `pulse_snr_db` (dari `mosquitto_sub -t moodin/inference/result`), dan apakah proses tetap hidup sesudah sesi.
+
+## 15. Sesi 19: YuNet resmi, versi baru, dan jalan UI lengkap
+
+Urutan ini mengikuti runbook B20 langkah 5 dan 6. Semua perintah di terminal Jetson.
+
+### 15a. Simpan perubahan lokal J1 sampai J8, lalu tarik versi resmi
+
+Perubahan sesi 7 Des di Jetson sudah dibakukan di laptop (sesi 19). Salinan lokalnya disimpan ke stash, tidak dihapus:
+
+```bash
+for repo in Software-Architecture Hardware-Connections Interface-App; do
+  echo "=== ${repo} ==="
+  git -C "$HOME/MoodIn/${repo}" status --short
+  git -C "$HOME/MoodIn/${repo}" stash push --include-untracked -m "J1-J8 sesi 7 Des sudah jadi patch"
+  git -C "$HOME/MoodIn/${repo}" pull --ff-only
+  git -C "$HOME/MoodIn/${repo}" --no-pager log -1 --format="%h %an %s"
+done
+```
+
+Hash tiap repo harus sama dengan yang dilaporkan sesi 19. Bila `Not possible to fast-forward`, berhenti dan laporkan; jangan `reset` atau `checkout`.
+
+### 15b. mediapipe 0.10.18 dan model resmi
+
+```bash
+source ~/venv-moodin/bin/activate
+python -c "import mediapipe as mp; print(mp.__version__)"      # harus 0.10.18, sama dengan laptop
+rm -f ~/models/face_detection_yunet_2022mar.onnx               # berkas Hugging Face 7 Des
+```
+
+Salin `D:\models\face_detection_yunet_2026may.onnx` dari laptop ke `~/models/` (lewat `scp` dari PowerShell laptop, atau flashdisk), lalu:
+
+```bash
+cd ~/MoodIn/Software-Architecture
+python scripts/cek_model.py ~/models/face_detection_yunet_2026may.onnx ~/models/shape_predictor_68_face_landmarks.dat
+MOODIN_YUNET_MODEL=~/models/face_detection_yunet_2026may.onnx python -m pytest -q -p no:cacheprovider tests/test_yunet_ort.py tests/test_sumber_model.py
+```
+
+Harus `OK` untuk kedua berkas dan tes gambar hitam, putih, dan noise lulus (0 wajah). Bila SHA-256 berbeda, berhenti dan salin ulang dari laptop.
+
+### 15c. Build aplikasi dan jalankan semua layanan
+
+```bash
+cd ~/MoodIn/Interface-App && flutter pub get && flutter build linux --release 2>&1 | tail -3
+mkdir -p ~/moodin_data
+sudo systemctl start mosquitto
+source ~/venv-moodin/bin/activate
+cd ~/MoodIn/Software-Architecture
+bash scripts/jalan_jetson.sh
+```
+
+`scripts/jalan_jetson.sh` menjalankan layanan cuaca, suara, gestur (`csi:0`, IMX219-120), dan inferensi (`webcam:0`, C920), lalu aplikasi. Bila C920 bukan `/dev/video0`, cek `v4l2-ctl --list-devices` dan isi `MOODIN_KAMERA_WAJAH=webcam:N` sebelum skrip. ST-GCN dibaca dari `MOODIN_STGCN_ONNX` (bawaan `~/models/stgcn_fp32.onnx`). Kunci cuaca dan berkas akun Google diisi lewat `export` di terminal yang sama sebelum skrip (runbook B20 langkah 6); tanpa keduanya, cuaca dan suara berjalan simulasi dan kartu cuaca diberi tanda "cuaca simulasi". Log tiap layanan di `~/moodin_runs/layanan/`. Ctrl+C menghentikan semua proses.
+
+Riwayat check-in disimpan ke berkas hanya bila aplikasi dibangun dengan `--dart-define=MOODIN_RIWAYAT=$HOME/moodin_data/riwayat.json`; isinya angka agregat dan rating SAM, tanpa citra.
+
+### 15d. Alur yang diuji
+
+1. **Standby**: jam besar dan cuaca. Angkat tangan di depan IMX219: layar pindah ke beranda dan layanan suara menyapa.
+2. **Beranda**: pilih Mulai pemeriksaan dengan menunjuk lalu mencubit.
+3. **Pengukuran 120 detik**: hitung mundur, progress, dan lencana kualitas sinyal (baik, buruk, terputus).
+4. **SAM** (bila data cukup): valence lalu arousal, 1 sampai 9, lewat gestur.
+5. **Hasil**: lencana **Model nyata**, **Data belum cukup**, atau **Data simulasi**; mood, keyakinan mood (tinggi, sedang, rendah), tingkat stres bila ada, SAM. Layanan suara membacakan ringkasannya.
+6. **Tren 30 hari** dan **Pengaturan** dari beranda.
+
+Lencana global "Data simulasi" hanya muncul untuk hasil simulasi. Bila muncul saat hasil berlencana Model nyata, laporkan; itu bug sesi 7 Des yang seharusnya sudah tertutup.
+
+### 15e. Mode dokumentasi (tangkapan layar peneliti sendiri)
+
+Mati secara default. Untuk tangkapan layar overlay 68 landmark dan titik tangan, wajah peneliti sendiri:
+
+```bash
+MOODIN_MODE_DOKUMENTASI=1 bash scripts/jalan_jetson.sh --dokumentasi
+```
+
+Jendela pratinjau berjudul "MoodIn mode dokumentasi (tidak menyimpan frame)". Tidak ada frame yang disimpan oleh layanan; tangkapan diambil dengan `gnome-screenshot -f ~/moodin_runs/jetson2/dokumentasi/<nama>.png`. Folder itu tidak masuk repo. Jalankan ulang tanpa `--dokumentasi` setelah selesai. Jangan pakai mode ini saat ada partisipan (adendum ADR-14).
 
 ## Rujukan
 

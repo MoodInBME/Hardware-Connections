@@ -45,8 +45,8 @@ Prototipe era GEMASTIK sudah memiliki seluruh rantai perangkat keras, dari kamer
   <tr>
     <td align="center"><img src=".github/readme/ikon/hw-kamera.png" width="34" alt=""></td>
     <td><b>Kamera</b></td>
-    <td>Logitech C920 (USB) untuk wajah; IMX219-77 (CSI) untuk gestur; IMX477 (CSI, lensa M12 55°) terpasang</td>
-    <td>Peran IMX477 dan kamera gestur menunggu keputusan bimbingan</td>
+    <td>Logitech C920 (USB) untuk wajah; IMX219-120 (CSI, <code>csi:0</code>) untuk gestur</td>
+    <td>Diputuskan bimbingan 8 Des 2026 (ADR-15); IMX477 dilepas</td>
   </tr>
   <tr>
     <td align="center"><img src=".github/readme/ikon/hw-layar.png" width="34" alt=""></td>
@@ -76,9 +76,9 @@ Prototipe era GEMASTIK sudah memiliki seluruh rantai perangkat keras, dari kamer
 
 Angka daya, termal, dan FoV di dokumen era GEMASTIK perlu diukur atau dihitung ulang setelah komponen final.
 
-## 2. Menyalakan kamera CSI (IMX477 dan IMX219 di Jetson)
+## 2. Menyalakan kamera CSI (IMX219-120 di Jetson)
 
-Kamera IMX477 dan IMX219 di Jetson Orin Nano Super memakai kabel CSI dengan adapter **15-pin ke 22-pin**. Pada uji 3 Desember 2026, `sensor-id=0` adalah IMX477 dan `sensor-id=1` adalah IMX219; C920 terbaca sebagai `/dev/video0`. Pratinjau ketiganya: `scripts/pratinjau_kamera.sh` di Software-Architecture. Error **`-121`** biasanya menandakan masalah kabel: terbalik, tidak terkunci, atau terlalu panjang.
+Keputusan bimbingan 8 Des 2026: kamera hanya C920 (wajah, USB) dan IMX219-120 (gestur, CSI). IMX477 tidak dipakai lagi; pada uji 7 Des IMX477 gagal probe dan IMX219 terbaca sebagai `sensor-id=0` (`csi:0`). Kamera CSI di Jetson Orin Nano Super memakai kabel dengan adapter **15-pin ke 22-pin**. Pada uji 3 Desember 2026 (sebelum IMX477 dilepas), `sensor-id=0` adalah IMX477 dan `sensor-id=1` adalah IMX219; C920 terbaca sebagai `/dev/video0`. Pratinjau ketiganya: `scripts/pratinjau_kamera.sh` di Software-Architecture. Error **`-121`** biasanya menandakan masalah kabel: terbalik, tidak terkunci, atau terlalu panjang.
 
 Urutan diagnosis:
 
@@ -126,7 +126,9 @@ Folder `jetson/` untuk skrip integrasi dan _deployment_ ditambahkan setelah skri
 ## 5. Pekerjaan berikutnya (M2)
 
 - [x] Layar pengganti (31,5 inci potret) dan tiga kamera terbaca di Jetson.
-- [ ] Keputusan bimbingan: peran IMX477, kamera gestur, susunan cermin, dan pencahayaan.
+- [x] Keputusan bimbingan kamera (8 Des): C920 untuk wajah, IMX219-120 untuk gestur, IMX477 dilepas.
+- [ ] Keputusan susunan cermin dan pencahayaan.
+- [ ] Uji UI mode nyata dengan gestur, cuaca, dan suara (runbook bagian 15).
 - [ ] Uji inferensi wajah nyata dan gestur di Jetson (runbook bagian 14).
 - [ ] Dudukan akrilik untuk Jetson, C920, dan IMX219 (Fusion).
 - [ ] Skrip diagnosis Jetson dipindah dari Software-Architecture ke folder `jetson/` di repo ini.
