@@ -444,6 +444,94 @@ MOODIN_MODE_DOKUMENTASI=1 bash scripts/jalan_jetson.sh --dokumentasi
 
 Jendela pratinjau berjudul "MoodIn mode dokumentasi (tidak menyimpan frame)". Tidak ada frame yang disimpan oleh layanan; tangkapan diambil dengan `gnome-screenshot -f ~/moodin_runs/jetson2/dokumentasi/<nama>.png`. Folder itu tidak masuk repo. Jalankan ulang tanpa `--dokumentasi` setelah selesai. Jangan pakai mode ini saat ada partisipan (adendum ADR-14).
 
+## 16. Sesi 20: kamera gestur, format C920, suara Google, TensorRT di bench
+
+Semua perintah di terminal Jetson, venv `~/venv-moodin` aktif, folder `~/MoodIn/Software-Architecture` kecuali disebut lain.
+
+### 16a. Simpan perubahan lokal sesi 13 Des, lalu tarik versi resmi
+
+Patch jetson2 (`patch_k4_bench_trt.diff`, `patch_praada_SA.diff`, `patch_praada_IA.diff`) sudah dibakukan di laptop (sesi 20) dengan perubahan: MJPG tidak lagi dipaksa pada kamera wajah, dan perubahan `pubspec.lock` dari Jetson tidak diambil (ISU-186).
+
+```bash
+for repo in Software-Architecture Hardware-Connections Interface-App; do
+  echo "=== ${repo} ==="
+  git -C "$HOME/MoodIn/${repo}" status --short
+  git -C "$HOME/MoodIn/${repo}" stash push --include-untracked -m "jetson2 13 Des sudah jadi patch"
+  git -C "$HOME/MoodIn/${repo}" pull --ff-only
+  git -C "$HOME/MoodIn/${repo}" --no-pager log -1 --format="%h %an %s"
+done
+```
+
+Bila `Not possible to fast-forward`, berhenti dan laporkan. Stash tidak dihapus; buang hanya setelah alur 16f lulus.
+
+### 16b. Posisi pemasangan IMX219-120 (kamera gestur)
+
+Pada uji 13 Des (ledger jetson2 butir 6) IMX219 menghadap langit-langit. Tangan hanya masuk di tepi frame, dan 44 dari 62 pesan `pointer` menempel di x = 1,0. Aturan pasang:
+
+1. **Sumbu optik ke depan, tegak lurus bidang cermin**, ke arah dada pengguna yang berdiri di posisi ukur. Jangan menghadap ke atas atau ke bawah lebih dari sekitar 15 derajat.
+2. **Tinggi**: di bingkai bawah cermin atau di bawah layar, kira-kira setinggi siku sampai dada pengguna, sehingga tangan yang diangkat di depan dada berada di tengah frame. Kamera di bingkai atas melihat kepala dan bahu lebih dulu daripada tangan.
+3. **Gambar tegak**: tepi kabel pita mengikuti orientasi yang membuat pratinjau tidak terbalik. Pipa memakai `flip-method=0`; bila kamera terpasang terbalik, perbaiki pemasangannya, jangan mengubah kode.
+4. **Tidak tertutup cermin dua arah**: lensa melihat langsung ke depan lewat lubang bingkai, bukan dari balik kaca.
+5. **Terpisah dari C920**: C920 untuk wajah tetap di atas sumbu tengah layar (ADR-15). Kedua kamera boleh berdekatan, tetapi IMX219 tidak boleh menutupi pandang C920.
+
+Angka jarak dan tinggi yang dipakai dicatat di `docs/panduan-ukur-komponen.md` setelah diukur; runbook ini tidak memberi angka yang belum diukur.
+
+Cek dengan pratinjau tiga kamera (bagian 6) atau mode dokumentasi (15e): angkat tangan di depan dada pada jarak berdiri biasa. Pangkal telunjuk harus bisa mencapai keempat sudut area tengah frame tanpa keluar frame.
+
+### 16c. Kalibrasi area aktif (ROI) gestur
+
+ROI kamera dipetakan ke seluruh layar. Tangan di luar ROI lebih dari `tepi_abai` (0,1 lebar frame) diabaikan, jadi kursor tidak lagi menempel di tepi.
+
+```bash
+mkdir -p ~/moodin_data
+python3 -m layanan.gestur --kamera csi:0 --kalibrasi-area 15 --berkas-area ~/moodin_data/area_gestur.json
+cat ~/moodin_data/area_gestur.json
+```
+
+Selama 15 detik gerakkan telunjuk ke empat sudut jangkauan nyaman di depan dada. Berkas hanya berisi `area_x`, `area_y`, jumlah titik, dan waktu; frame tidak disimpan. `scripts/jalan_jetson.sh` membaca berkas ini lewat `MOODIN_GESTUR_AREA`. Bila gagal "Butuh minimal 30 titik", tangan tidak terdeteksi: cek 16b.
+
+### 16d. Format C920 untuk wajah
+
+Layanan inferensi kini meminta YUYV 640x480 30 FPS lewat V4L2 dan berhenti bila driver memberi format lain (ISU-180). MJPG menambah artefak kompresi pada warna kulit yang dipakai rPPG.
+
+```bash
+v4l2-ctl --list-devices
+v4l2-ctl -d /dev/video0 --list-formats-ext | sed -n '1,40p'   # cari 'YUYV' dan '640x480' dengan 30.000 fps
+```
+
+Log `~/moodin_runs/layanan/inferensi.log` harus memuat `format kamera wajah {'fourcc': 'YUYV', 'lebar': 640, 'tinggi': 480, 'fps': 30.0}`. Kamera gestur IMX219 lewat GStreamer tidak terpengaruh.
+
+### 16e. Suara Google
+
+```bash
+sudo apt install libportaudio2
+python -m pip install -r requirements/layanan-opsional.txt -c requirements/constraints.txt
+python -c "import google.protobuf, mediapipe; print(google.protobuf.__version__, mediapipe.__version__)"   # harus 4.25.8 0.10.18
+```
+
+Constraints wajib ikut agar protobuf tetap 4.25.8 (ISU-185). Lalu `export GOOGLE_APPLICATION_CREDENTIALS=...` di terminal yang sama sebelum `jalan_jetson.sh` (berkas kunci tidak disalin ke repo).
+
+### 16f. Uji ulang alur dan bench TensorRT
+
+```bash
+cd ~/MoodIn/Interface-App && flutter pub get && git status --short pubspec.lock && flutter build linux --release 2>&1 | tail -3
+cd ~/MoodIn/Software-Architecture
+python -m pytest -q -p no:cacheprovider tests/test_kamera_fourcc.py tests/test_sesi20.py tests/test_layanan.py
+bash scripts/jalan_jetson.sh
+```
+
+Bila `git status` menampilkan `M pubspec.lock` setelah `flutter pub get`, versi Flutter Jetson berbeda dengan laptop; jangan commit berkas itu dari Jetson (ISU-186), cukup catat `flutter --version`.
+
+Alur yang dicek: standby, beranda lewat gestur (bukan sentuh), pengukuran 120 detik dengan label "Mengumpulkan sinyal" lalu "Sinyal baik" atau "Sinyal lemah", SAM lewat gestur, hasil. Pesan `moodin/signal/quality` kini membawa `snr_db` sejak detik ke-10, dan semua topik bertanda `schema_version` 2.2.0.
+
+Bench dengan engine TensorRT (patch K4):
+
+```bash
+python3 scripts/bench_jetson.py --detik 300 --stgcn-engine ~/moodin_runs/jetson2/k3/stgcn_fp16.engine --yunet-model ~/models/face_detection_yunet_2026may.onnx --dlib-model ~/models/shape_predictor_68_face_landmarks.dat --keluaran ~/moodin_runs/jetson3
+```
+
+Sesuaikan opsi dengan `python3 scripts/bench_jetson.py --help`. JSON berisi `tugas_model_dilewati_pekerja_sibuk` dan `proporsi_jendela_dipakai`.
+
 ## Rujukan
 
 [1] NVIDIA, "JetPack 7.2 Archive," NVIDIA Developer. https://developer.nvidia.com/embedded/jetpack/downloads/archive-7.2
